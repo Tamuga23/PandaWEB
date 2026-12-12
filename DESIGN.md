@@ -338,6 +338,20 @@ La firma de cierre de todos los afiches, arriba del footer: una tarjeta `rounded
 - **Mobile:** la navegación secundaria baja a una fila propia con scroll horizontal sin barra visible (`scrollbar-none`) en vez de un menú hamburguesa.
 - **Skip link:** "Saltar al contenido", antes del header (ver Layout). Invisible hasta el primer Tab; con foco es una pastilla `rounded-full bg-superficie text-texto font-semibold shadow-flotante`, fija arriba a la izquierda.
 
+## Movimiento
+
+Agregado (dic-2026). Todo en CSS, sin librerías; las clases viven en `globals.css` y solo hacen algo dentro de `prefers-reduced-motion: no-preference`. Con "reducir movimiento" la página aparece quieta y los cambios de vista son instantáneos.
+
+- **Entrada escalonada** (`entrada`, `--i`): solo en el hero de la portada. Pastilla, h1, texto, botones y vitrina, 70 ms entre cada uno, 560 ms en total por pieza. Lo que puede ser el LCP (el h1, la primera tarjeta de la vitrina) usa `entrada-lcp`: sube sin fundido, porque Chrome no cuenta como LCP un elemento con opacidad 0.
+- **Revelado al hacer scroll** (`revelar`): secciones de la portada y toda tarjeta de producto. Usa `animation-timeline: view()`, sin JS; donde no hay soporte (Firefox) el contenido simplemente está.
+- **Cifras que suben** (`Cifra`): enteros chicos como cuotas y meses de garantía. El número real queda en el HTML (Google, agentes, lectores de pantalla); lo que anima es un `counter()` encima. Nunca en precios ni en cuotas en córdobas.
+- **Foto compartida** (`<ViewTransition>` con `nombreFoto(id)`): la foto de la tarjeta vuela a la galería de la ficha. Solo anima si tiene pareja en la página nueva (`default="none" share="auto"`).
+- **Reacomodo del catálogo**: filtrar por categoría u ordenar va en una transición con el tipo `catalogo`; las tarjetas se deslizan a su lugar. Buscar no anima (es letra por letra).
+- **Cambio de foto en la galería** (`foto-entra`): un fundido de 320 ms.
+
+### Named Rules
+**La Regla del Movimiento Único.** Cada cosa se mueve una vez, al llegar, y nunca en bucle. Solo opacidad y transform: nada que mueva el layout, ni `filter` sobre fotos. Nada animado que esconda un dato (el número real siempre está en el HTML).
+
 ## Do's and Don'ts
 
 ### Do:

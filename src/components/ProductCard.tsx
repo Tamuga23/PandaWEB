@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { CATEGORIAS } from "@/config/site";
 import { porcentajeDescuento } from "@/lib/format";
+import { nombreFoto } from "@/lib/transiciones";
 import type { Producto } from "@/lib/types";
 import { PrecioTarjeta } from "./Precio";
 import { ProductImage } from "./ProductImage";
@@ -29,7 +31,9 @@ export function ProductCard({
     // adentro. Si subiera el mismo elemento que detecta el hover, con el
     // cursor en los 2px de abajo la tarjeta se iría de debajo del cursor,
     // bajaría, lo volvería a tocar y subiría otra vez: un temblor.
-    <div className="group h-full">
+    // revelar: entra al hacer scroll (globals.css); va en el envoltorio
+    // para no pisar el transform del hover de la tarjeta.
+    <div className="revelar group h-full">
       <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-borde bg-superficie transition duration-200 group-hover:border-acento/50 group-hover:shadow-elevada motion-safe:group-hover:-translate-y-0.5">
         {/* Toda la tarjeta es clicable, pero un <button> (BotonComparar, más
             abajo) no puede vivir adentro de un <a> — HTML no lo permite. Este
@@ -56,6 +60,11 @@ export function ProductCard({
               el texto (el precio en text-tenue incluido) necesita su
               contraste entero, y la pastilla "Agotado" vive fuera de la
               bandeja. */}
+          {/* La foto vuela a la galería de la ficha al abrirla (mismo nombre
+              en Galeria). */}
+          {/* Solo el vuelo compartido: sin pareja en la página nueva, no
+              se anima (no se desvanece encima de la ficha). */}
+          <ViewTransition name={nombreFoto(producto.id)} default="none" share="auto">
           <ProductImage
             src={producto.media.heroImage}
             alt={producto.name}
@@ -70,6 +79,7 @@ export function ProductCard({
             apagada={!producto.disponible}
             className="transition duration-300 motion-safe:group-hover:scale-105"
           />
+          </ViewTransition>
 
           {descuento != null && (
             <span className="absolute right-3 top-3 rounded-lg bg-marca px-2.5 py-1 text-micro font-black uppercase tracking-wider text-white shadow-md">

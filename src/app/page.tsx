@@ -3,6 +3,7 @@ import Link from "next/link";
 import { EnlaceConversion } from "@/components/EnlaceConversion";
 import { EnlaceWhatsApp } from "@/components/EnlaceWhatsApp";
 import { ErrorDatos } from "@/components/ErrorDatos";
+import { Cifra } from "@/components/Cifra";
 import { Escenario } from "@/components/Escenario";
 import { IconoCategoria, colorDeMarca } from "@/components/IconoCategoria";
 import { ProductCard } from "@/components/ProductCard";
@@ -31,7 +32,12 @@ import { cordobas, lineaHorario, linkWhatsApp } from "@/lib/format";
 import { CONVERSIONES } from "@/lib/gtag";
 import { elegirHero } from "@/lib/portada";
 import { TITULO_SITIO, descripcionPortada } from "@/lib/seo";
+import { nombreFoto } from "@/lib/transiciones";
 import type { Producto } from "@/lib/types";
+import { ViewTransition, type CSSProperties } from "react";
+
+/** Turno de una pieza en la entrada escalonada del hero (ver .entrada). */
+const turno = (i: number) => ({ "--i": i }) as CSSProperties;
 
 export const revalidate = 900;
 
@@ -116,7 +122,9 @@ function Hero({
         <div>
           {/* La pastilla de estado de las piezas ("● Disponible"): borde y
               texto en el verde de precio, no un botón. */}
-          <span className="inline-flex items-center gap-2 rounded-full border border-precio/35 bg-precio/10 px-3.5 py-1.5 text-xs font-semibold text-precio-sello">
+          <span
+            style={turno(0)}
+            className="entrada inline-flex items-center gap-2 rounded-full border border-precio/35 bg-precio/10 px-3.5 py-1.5 text-xs font-semibold text-precio-sello">
             <span className="h-1.5 w-1.5 rounded-full bg-precio" aria-hidden="true" />
             Entrega inmediata en Managua
           </span>
@@ -124,19 +132,22 @@ function Hero({
           {/* El titular de dos líneas de la marca: la primera en blanco y el
               remate en degradado (Regla del Remate, DESIGN.md), en la escala
               display. text-balance reparte la primera línea si no entra. */}
-          <h1 className="mt-6 text-balance text-display">
+          {/* entrada-lcp: en el celular el h1 puede ser el LCP, y con
+              opacidad 0 Chrome lo contaría recién al final de la animación. */}
+          <h1 style={turno(1)} className="entrada-lcp mt-6 text-balance text-display">
             Tecnología para tu casa{" "}
             {/* w-fit: el degradado se reparte en el ancho de la caja; con
                 block a secas ocupaba toda la columna y no llegaba al azul. */}
             <span className="block w-fit text-marca">y tu negocio</span>
           </h1>
 
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-suave">
+          <p style={turno(2)} className="entrada mt-5 max-w-xl text-lg leading-relaxed text-suave">
             Proyectores Magcubic, dashcams 70mai, smartwatches y más. Pagá hasta en{" "}
-            {plazoMaximo} cuotas y llevate {GARANTIA_MESES} meses de garantía.
+            <Cifra valor={plazoMaximo} al="carga" turno={2} /> cuotas y llevate{" "}
+            <Cifra valor={GARANTIA_MESES} al="carga" turno={3} /> meses de garantía.
           </p>
 
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div style={turno(3)} className="entrada mt-8 flex flex-wrap gap-3">
             <Link
               href="/catalogo"
               className="btn-primary inline-flex items-center gap-2 px-6 py-3.5 text-sm"
@@ -185,9 +196,12 @@ function Vitrina({ productos, tasa }: { productos: Producto[]; tasa: number }) {
       className="-mx-4 -my-2 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-2 scrollbar-none lg:mx-0 lg:my-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:overflow-visible lg:px-0 lg:py-0"
     >
       {productos.map((p, i) => (
+        // La vitrina entra después del texto, una tarjeta tras otra. La
+        // primera es el LCP en escritorio: solo sube, sin fundido.
         <li
           key={p.id}
-          className={`w-40 shrink-0 snap-start lg:w-auto ${i === 0 ? "lg:col-span-2" : ""} ${i > 2 ? "lg:hidden" : ""}`}
+          style={turno(4 + i)}
+          className={`${i === 0 ? "entrada-lcp" : "entrada"} w-40 shrink-0 snap-start lg:w-auto ${i === 0 ? "lg:col-span-2" : ""} ${i > 2 ? "lg:hidden" : ""}`}
         >
           {/* Precarga solo la primera, la ancha del mosaico (el LCP en
               escritorio); las otras dos visibles se piden sin esperar. La
@@ -224,6 +238,9 @@ function TarjetaVitrina({
         <div
           className={`relative p-1 ${ancha ? "aspect-square lg:aspect-[2/1]" : "aspect-square"}`}
         >
+          {/* Solo el vuelo compartido: sin pareja en la página nueva, no
+              se anima (no se desvanece encima de la ficha). */}
+          <ViewTransition name={nombreFoto(producto.id)} default="none" share="auto">
           <ProductImage
             src={producto.media.heroImage}
             alt={producto.name}
@@ -233,6 +250,7 @@ function TarjetaVitrina({
             categoria={producto.categorySlug}
             className="transition duration-300 motion-safe:group-hover:scale-105"
           />
+          </ViewTransition>
         </div>
         <div className="px-3 py-2.5">
           <p className="line-clamp-1 text-sm font-semibold text-texto transition group-hover:text-acento">
@@ -257,7 +275,7 @@ function Ventajas({ config }: { config: ConfigFinanciamiento }) {
           pantalla entera entre el hero y las categorías. */}
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-6 px-4 py-8 sm:gap-6 sm:py-10 lg:grid-cols-4">
         {items.map(({ Icono, titulo, texto }) => (
-          <div key={titulo} className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:gap-3">
+          <div key={titulo} className="revelar flex flex-col gap-2.5 sm:flex-row sm:items-start sm:gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-acento/10 text-acento">
               <Icono className="h-5 w-5" />
             </span>
@@ -279,7 +297,7 @@ function Categorias({
 }) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-16">
-      <h2 className="text-seccion">
+      <h2 className="revelar text-seccion">
         Qué estás buscando
       </h2>
       {/* Dos columnas desde el celular: eran tarjetas de solo texto, una por
@@ -298,7 +316,7 @@ function Categorias({
             <Link
               key={c.slug}
               href={`/catalogo?cat=${c.slug}`}
-              className="group block rounded-2xl"
+              className="revelar group block rounded-2xl"
             >
               {/* Sin cambio de fondo en hover: pasaba a superficie2, el mismo
                   color de la pastilla del conteo, que desaparecía. */}
@@ -347,7 +365,7 @@ function Destacados({
   return (
     <section className="border-y border-borde bg-superficie/40">
       <div className="mx-auto max-w-6xl px-4 py-16">
-        <div className="flex items-end justify-between gap-4">
+        <div className="revelar flex items-end justify-between gap-4">
           <h2 className="text-seccion">
             Lo más pedido
           </h2>
@@ -389,7 +407,7 @@ function Financiamiento({ config }: { config: ConfigFinanciamiento }) {
 
   return (
     <section id="financiamiento" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16">
-      <div className="grid gap-10 rounded-3xl border border-precio/20 bg-precio/5 p-8 lg:grid-cols-2 lg:p-12">
+      <div className="revelar grid gap-10 rounded-3xl border border-precio/20 bg-precio/5 p-8 lg:grid-cols-2 lg:p-12">
         <div>
           {/* Eyebrow de los afiches, en gris: el verde queda para precios
               y para el 0%. */}
@@ -401,7 +419,14 @@ function Financiamiento({ config }: { config: ConfigFinanciamiento }) {
             <span className="block w-fit text-marca">y pagalo en cuotas</span>
           </h2>
           <p className="mt-4 leading-relaxed text-texto">
-            Pagalo en {plazos.join(" o ")} cuotas mensuales, sin prima y sin cargos
+            Pagalo en{" "}
+            {plazos.map((n, i) => (
+              <span key={n}>
+                {i > 0 && " o "}
+                <Cifra valor={n} />
+              </span>
+            ))}{" "}
+            cuotas mensuales, sin prima y sin cargos
             escondidos.{" "}
             {categoriasCero.length > 0 && (
               <>
@@ -429,7 +454,7 @@ function Financiamiento({ config }: { config: ConfigFinanciamiento }) {
 
         <ol className="space-y-4">
           {pasos.map((paso, i) => (
-            <li key={paso} className="flex items-start gap-3">
+            <li key={paso} className="revelar flex items-start gap-3">
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-precio/15 text-xs font-bold text-precio-sello">
                 {i + 1}
               </span>
@@ -455,7 +480,7 @@ function Ubicacion() {
   return (
     <section id="ubicacion" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16">
       <div className="grid gap-10 lg:grid-cols-2">
-        <div>
+        <div className="revelar">
           <h2 className="text-seccion">
             Visitanos
           </h2>
@@ -516,7 +541,7 @@ function Ubicacion() {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-borde bg-superficie">
+        <div className="revelar overflow-hidden rounded-2xl border border-borde bg-superficie">
           {/* Mapa embebido sin clave de API. Centrado en las coordenadas
               exactas del local, no en el punto de referencia. `loading="lazy"`
               evita que pese en la carga inicial de la portada. */}

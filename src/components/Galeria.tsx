@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, ViewTransition, type ReactNode } from "react";
 import { youTubeId } from "@/lib/format";
+import { nombreFoto } from "@/lib/transiciones";
 import type { Media } from "@/lib/types";
 import { Escenario, type Variante } from "./Escenario";
 import { IconoCategoria } from "./IconoCategoria";
@@ -17,12 +18,15 @@ import { ProductImage } from "./ProductImage";
  * información de venta: se muestran sobre la foto.
  */
 export function Galeria({
+  id,
   media,
   nombre,
   descuentoPct,
   categoria,
   variante,
 }: {
+  /** Id del producto: nombra la transición de la foto desde su tarjeta. */
+  id: string;
   media: Media;
   nombre: string;
   /** Porcentaje de descuento, si el producto tiene precio de lista. */
@@ -100,6 +104,12 @@ export function Galeria({
                   con el marcador aunque la foto nueva cargara bien. Las fotos
                   con etiqueta del POS ("Con Luz", "A Oscuras", "Funciones"…)
                   son de escena: van sobre la superficie, no sobre blanco. */}
+              {/* La primera foto es la de la tarjeta: lleva su mismo nombre
+                  de transición y llega volando desde el catálogo. Las demás
+                  entran con un fundido corto al elegir una miniatura
+                  (foto-entra; el key por índice la vuelve a montar). */}
+              <span key={indice} className={`block h-full w-full ${indice > 0 ? "foto-entra" : ""}`}>
+              <ConNombre nombre={indice === 0 ? nombreFoto(id) : undefined}>
               <ProductImage
                 key={foto?.url}
                 src={foto?.url}
@@ -115,6 +125,8 @@ export function Galeria({
                 escena={!!foto?.label}
                 leyenda
               />
+              </ConNombre>
+              </span>
               {foto?.label && (
                 <span className="absolute bottom-4 left-4 rounded-full bg-fondo/85 px-3 py-1.5 text-xs font-medium text-texto ring-1 ring-borde2">
                   {foto.label}
@@ -191,6 +203,16 @@ export function Galeria({
         </div>
       )}
     </div>
+  );
+}
+
+/** Con nombre, una transición de vista compartida; sin él, nada. */
+function ConNombre({ nombre, children }: { nombre?: string; children: ReactNode }) {
+  if (!nombre) return <>{children}</>;
+  return (
+    <ViewTransition name={nombre} default="none" share="auto">
+      {children}
+    </ViewTransition>
   );
 }
 
