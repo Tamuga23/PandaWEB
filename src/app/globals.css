@@ -431,6 +431,154 @@ body {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Movimiento de entrada. Todo es CSS (sin librerías) y todo vive dentro de
+   prefers-reduced-motion: no-preference: con "reducir movimiento" el
+   contenido aparece quieto, en su lugar, desde el primer cuadro. Fuera de ese
+   media query ninguna clase de abajo cambia nada.
+
+   Reglas (DESIGN.md, "Movimiento"):
+   - Solo opacidad y transform: nada que mueva el layout ni repinte fotos.
+   - Corto (≤ 600 ms) y una sola vez: nada en bucle ni que vuelva a
+     animarse al subir.
+   - Lo que puede ser el LCP (el h1 de la portada, la primera tarjeta de la
+     vitrina) no arranca transparente: Chrome no cuenta un elemento con
+     opacidad 0 y el LCP se correría hasta el final de la animación. Esos
+     usan entrada-lcp, que solo sube.
+--------------------------------------------------------------------------- */
+
+@property --contador {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes entrada-lcp {
+  from {
+    transform: translateY(14px);
+  }
+}
+
+@keyframes revelar {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+
+@keyframes contar {
+  from {
+    --contador: 0;
+  }
+}
+
+@keyframes foto-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero escalonado: cada pieza lleva su turno en --i (0, 1, 2…) y entra
+     70 ms después de la anterior. */
+  .entrada,
+  .entrada-lcp {
+    animation: entrada 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  .entrada-lcp {
+    animation-name: entrada-lcp;
+  }
+
+  /* Cambio de foto en la galería: la nueva aparece con un fundido corto. */
+  .foto-entra {
+    animation: foto-entra 320ms ease-out both;
+  }
+
+  /* Revelado al hacer scroll, atado a la línea de tiempo de la vista: sin
+     IntersectionObserver ni JS. Lo que ya está en pantalla al cargar se ve
+     entero (su rango de entrada ya pasó). Donde el navegador no lo soporta
+     (Firefox hoy) el contenido simplemente está, sin animación. */
+  @supports (animation-timeline: view()) {
+    .revelar {
+      animation: revelar linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+
+  /* Contador: la cifra sube desde 0 (.contar en el hero, por tiempo;
+     .contar-scroll en el resto, al entrar en pantalla). El número real sigue
+     en el HTML (Google, lectores de pantalla, copiar y pegar); lo que se ve
+     mientras anima es el counter() del ::after, con texto alternativo vacío
+     ("/ ''") para que no se lea dos veces. Sin soporte de esa sintaxis,
+     queda el número quieto. */
+  @supports (content: "" / "") {
+    .contar,
+    .contar-scroll {
+      --contador: var(--hasta);
+      counter-reset: contador var(--contador);
+      /* inline-block y no inline-grid: los ítems de una grilla se vuelven
+         bloques y al copiar el texto cada cifra quedaba en su renglón. */
+      display: inline-block;
+      position: relative;
+    }
+    .contar > span,
+    .contar-scroll > span {
+      /* Transparente y no visibility: hidden, que lo sacaría del árbol de
+         accesibilidad. Sigue ocupando su ancho: la cifra no salta. */
+      color: transparent;
+    }
+    .contar::after,
+    .contar-scroll::after {
+      position: absolute;
+      inset: 0;
+      content: counter(contador) / "";
+      text-align: end;
+    }
+    .contar {
+      animation: contar 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      animation-delay: calc(var(--i, 0) * 70ms + 200ms);
+    }
+  }
+  @supports (content: "" / "") and (animation-timeline: view()) {
+    .contar-scroll {
+      animation: contar linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 35%;
+    }
+  }
+}
+
+/* Transiciones de vista (React <ViewTransition>, next.config viewTransition).
+   La foto de la tarjeta vuela a la galería de la ficha y vuelve; las
+   tarjetas del catálogo se reacomodan al filtrar u ordenar. El resto de la
+   página cruza en un fundido corto. Con "reducir movimiento" no hay
+   animación: el cambio es inmediato. */
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* La ficha de producto tiene su propia barra fija de compra en móvil. Cuando
    está presente, la barra del comparador se corre hacia arriba para no
    taparla. Con :has() se resuelve en CSS, sin coordinar estado entre

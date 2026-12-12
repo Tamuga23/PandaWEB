@@ -175,6 +175,7 @@ export default async function ProductoPage({
           {/* El escenario de los afiches detrás de la foto principal: brillo
               y dial en verde o azul según el producto, como alterna el feed. */}
           <Galeria
+            id={producto.id}
             media={producto.media}
             nombre={producto.name}
             descuentoPct={descuentoPct}

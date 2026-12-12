@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // <ViewTransition> de React: la foto de la tarjeta vuela a la ficha y las
+  // tarjetas del catálogo se reacomodan al filtrar (ver globals.css).
+  experimental: {
+    viewTransition: true,
+  },
+
   images: {
     // Hosts permitidos para imágenes de producto.
     // Hoy las fotos viven en Imgur (URLs cargadas en el catálogo maestro del POS).

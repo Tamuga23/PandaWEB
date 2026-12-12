@@ -1,10 +1,19 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  addTransitionType,
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
 import { flushSync } from "react-dom";
 import { CATEGORIAS, CONTACTO } from "@/config/site";
 import { linkWhatsApp } from "@/lib/format";
+import { SOLO_CATALOGO, TIPO_CATALOGO } from "@/lib/transiciones";
 import type { Producto } from "@/lib/types";
 import { EnlaceWhatsApp } from "./EnlaceWhatsApp";
 import { IconoBuscar, IconoWhatsApp } from "./iconos";
@@ -118,6 +127,18 @@ export function CatalogoCliente({
 
   const total = disponibles.length + agotados.length;
 
+  // Filtrar por categoría y ordenar van dentro de una transición: así React
+  // las anima con <ViewTransition> (cada tarjeta se desliza a su nuevo lugar,
+  // las que salen se desvanecen). La búsqueda no: se escribe letra por letra
+  // y el input tiene que responder al instante, sin animar en cada tecla.
+  const animado = (cambio: () => void) =>
+    startTransition(() => {
+      addTransitionType(TIPO_CATALOGO);
+      cambio();
+    });
+  const elegirCategoria = (slug: string | null) => animado(() => setCategoria(slug));
+  const elegirOrden = (o: Orden) => animado(() => setOrden(o));
+
   // El botón del estado vacío desaparece apenas hay resultados y el foco
   // caería a <body>: un lector de pantalla puede perder el lugar. flushSync
   // aplica el cambio antes de mover el foco, para que lo que se lea ya sea
@@ -153,7 +174,7 @@ export function CatalogoCliente({
 
           <select
             value={orden}
-            onChange={(e) => setOrden(e.target.value as Orden)}
+            onChange={(e) => elegirOrden(e.target.value as Orden)}
             aria-label="Ordenar productos"
             className="rounded-xl border border-borde bg-superficie px-4 py-3 text-sm text-texto focus:border-acento"
           >
@@ -171,14 +192,14 @@ export function CatalogoCliente({
           aria-label="Filtrar por categoría"
           className="-mx-1 -mt-1 flex gap-2 overflow-x-auto p-1 scrollbar-none"
         >
-          <Pill activo={categoria === null} onClick={() => setCategoria(null)}>
+          <Pill activo={categoria === null} onClick={() => elegirCategoria(null)}>
             Todo ({productos.length})
           </Pill>
           {categoriasDisponibles.map((c) => (
             <Pill
               key={c.slug}
               activo={categoria === c.slug}
-              onClick={() => setCategoria(categoria === c.slug ? null : c.slug)}
+              onClick={() => elegirCategoria(categoria === c.slug ? null : c.slug)}
             >
               {c.nombre} ({c.total})
             </Pill>
@@ -224,12 +245,13 @@ export function CatalogoCliente({
                     foto se precarga: cuatro precargas competían entre sí y
                     con la que de verdad mide el LCP. */}
                 {disponibles.map((p, i) => (
-                  <ProductCard
-                    key={p.id}
-                    producto={p}
-                    tasa={tasa}
-                    carga={i === 0 ? "lcp" : i < 4 ? "inmediata" : undefined}
-                  />
+                  <ViewTransition key={p.id} default={SOLO_CATALOGO}>
+                    <ProductCard
+                      producto={p}
+                      tasa={tasa}
+                      carga={i === 0 ? "lcp" : i < 4 ? "inmediata" : undefined}
+                    />
+                  </ViewTransition>
                 ))}
               </div>
             </>
@@ -245,7 +267,9 @@ export function CatalogoCliente({
                   contraste. La tarjeta atenúa solo la foto (ProductCard). */}
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
                 {agotados.map((p) => (
-                  <ProductCard key={p.id} producto={p} tasa={tasa} />
+                  <ViewTransition key={p.id} default={SOLO_CATALOGO}>
+                    <ProductCard producto={p} tasa={tasa} />
+                  </ViewTransition>
                 ))}
               </div>
             </div>
