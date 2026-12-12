@@ -7,10 +7,12 @@ import { Cifra } from "@/components/Cifra";
 import { Escenario } from "@/components/Escenario";
 import { IconoCategoria, colorDeMarca } from "@/components/IconoCategoria";
 import { ProductCard } from "@/components/ProductCard";
+import { JsonLd } from "@/components/JsonLd";
 import { ProductImage } from "@/components/ProductImage";
 import { itemsPropuestaValor } from "@/components/PropuestaValor";
 import {
   IconoCheck,
+  IconoChevron,
   IconoFlecha,
   IconoReloj,
   IconoUbicacion,
@@ -31,7 +33,9 @@ import { esCategoriaSinInteres, type ConfigFinanciamiento } from "@/lib/financia
 import { cordobas, lineaHorario, linkWhatsApp } from "@/lib/format";
 import { CONVERSIONES } from "@/lib/gtag";
 import { elegirHero } from "@/lib/portada";
-import { TITULO_SITIO, descripcionPortada } from "@/lib/seo";
+import { preguntasFrecuentes } from "@/lib/preguntas";
+import { rutaCategoria, rutaProducto } from "@/lib/rutas";
+import { TITULO_SITIO, descripcionPortada, preguntasJsonLd } from "@/lib/seo";
 import { nombreFoto } from "@/lib/transiciones";
 import type { Producto } from "@/lib/types";
 import { ViewTransition, type CSSProperties } from "react";
@@ -93,6 +97,7 @@ export default async function Home() {
       )}
       {masPedidos.length > 0 && <Destacados productos={masPedidos} tasa={tasa} />}
       <Financiamiento config={configFinanciamiento} />
+      <Preguntas config={configFinanciamiento} />
       <Ubicacion />
       {/* Los datos del negocio para Google (ElectronicsStore) están en el
           layout, en todas las páginas: ver tiendaJsonLd en lib/seo.ts. */}
@@ -231,7 +236,7 @@ function TarjetaVitrina({
 }) {
   return (
     // Mismo patrón de hover sin temblor que ProductCard (ver DESIGN.md).
-    <Link href={`/producto/${producto.id}`} className="group block h-full rounded-2xl">
+    <Link href={rutaProducto(producto)} className="group block h-full rounded-2xl">
       <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-borde bg-superficie transition duration-200 group-hover:border-acento/50 group-hover:shadow-elevada motion-safe:group-hover:-translate-y-0.5">
         {/* La misma pieza que la tarjeta del catálogo: marco de 4px y la
             bandeja de foto que pone ProductImage (ver ProductCard). */}
@@ -293,7 +298,7 @@ function Ventajas({ config }: { config: ConfigFinanciamiento }) {
 function Categorias({
   categorias,
 }: {
-  categorias: { slug: string; nombre: string; descripcion: string; total: number }[];
+  categorias: { slug: string; ruta: string; nombre: string; descripcion: string; total: number }[];
 }) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-16">
@@ -315,7 +320,7 @@ function Categorias({
             // borde de abajo).
             <Link
               key={c.slug}
-              href={`/catalogo?cat=${c.slug}`}
+              href={rutaCategoria(c)}
               className="revelar group block rounded-2xl"
             >
               {/* Sin cambio de fondo en hover: pasaba a superficie2, el mismo
@@ -465,6 +470,49 @@ function Financiamiento({ config }: { config: ConfigFinanciamiento }) {
           ))}
         </ol>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Lo que más se pregunta por WhatsApp, respondido en la página: cuotas,
+ * envíos, garantía y cómo comprar. Las mismas preguntas van en el JSON-LD
+ * (FAQPage) para Google y los asistentes de IA. <details> nativo: se abre sin
+ * JavaScript y la respuesta está en el HTML aunque se vea cerrada.
+ */
+function Preguntas({ config }: { config: ConfigFinanciamiento }) {
+  const preguntas = preguntasFrecuentes(config);
+
+  return (
+    <section id="preguntas" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16">
+      <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-12">
+        <div className="revelar">
+          <h2 className="text-seccion">Preguntas frecuentes</h2>
+          <p className="mt-4 leading-relaxed text-suave">
+            ¿Te quedó otra duda? Escribinos y te respondemos.
+          </p>
+          <EnlaceWhatsApp
+            href={linkWhatsApp(CONTACTO.whatsapp)}
+            className="mt-6 inline-flex items-center gap-2 rounded-full border border-borde2 px-5 py-3 text-sm font-semibold text-texto transition hover:border-acento hover:text-acento"
+          >
+            <IconoWhatsApp className="h-4 w-4" />
+            Preguntar por WhatsApp
+          </EnlaceWhatsApp>
+        </div>
+
+        <div className="revelar divide-y divide-borde overflow-hidden rounded-2xl border border-borde bg-superficie">
+          {preguntas.map((p) => (
+            <details key={p.pregunta} className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-semibold text-texto transition hover:bg-superficie2 sm:text-base">
+                {p.pregunta}
+                <IconoChevron className="h-4 w-4 shrink-0 text-tenue transition group-open:rotate-180" />
+              </summary>
+              <p className="px-5 pb-5 text-sm leading-relaxed text-suave">{p.respuesta}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+      <JsonLd datos={preguntasJsonLd(preguntas)} />
     </section>
   );
 }

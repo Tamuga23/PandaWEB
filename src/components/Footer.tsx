@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CATEGORIAS, CONTACTO, GARANTIA_MESES, HORARIO, REDES, SITE } from "@/config/site";
 import { lineaHorario, linkWhatsApp } from "@/lib/format";
+import { rutaCategoria } from "@/lib/rutas";
 import { EnlaceConversion } from "./EnlaceConversion";
 import { EnlaceWhatsApp } from "./EnlaceWhatsApp";
 import { LogoPanda } from "./LogoPanda";
@@ -91,7 +92,7 @@ export function Footer() {
             {CATEGORIAS.map((c) => (
               <li key={c.slug}>
                 <Link
-                  href={`/catalogo?cat=${c.slug}`}
+                  href={rutaCategoria(c)}
                   className="text-sm text-suave transition hover:text-acento"
                 >
                   {c.nombre}

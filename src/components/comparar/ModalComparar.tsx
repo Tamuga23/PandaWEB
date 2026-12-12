@@ -9,6 +9,7 @@ import { IconoCerrar, IconoFlecha, IconoWhatsApp } from "@/components/iconos";
 import { CATEGORIAS, CONTACTO } from "@/config/site";
 import { planMasBajo } from "@/lib/financiamiento";
 import { cordobas, linkWhatsApp, porcentajeDescuento } from "@/lib/format";
+import { rutaProducto } from "@/lib/rutas";
 import type { Producto } from "@/lib/types";
 import { useComparar } from "./CompararProvider";
 
@@ -221,7 +222,7 @@ export function ModalComparar() {
                         )}
                       </div>
                       <Link
-                        href={`/producto/${p.id}`}
+                        href={rutaProducto(p)}
                         title={p.name}
                         // Sin `block`: anulaba el display del line-clamp y un
                         // nombre largo ocupaba 4 renglones.

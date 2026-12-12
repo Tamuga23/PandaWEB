@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { CATEGORIAS } from "@/config/site";
 import { porcentajeDescuento } from "@/lib/format";
+import { rutaProducto } from "@/lib/rutas";
 import { nombreFoto } from "@/lib/transiciones";
 import type { Producto } from "@/lib/types";
 import { PrecioTarjeta } from "./Precio";
@@ -45,7 +46,7 @@ export function ProductCard({
             de la tarjeta lo recortaba entero: sin el ring inset, una tarjeta
             enfocada con teclado se veía igual a las demás. */}
         <Link
-          href={`/producto/${producto.id}`}
+          href={rutaProducto(producto)}
           aria-label={`Ver ${producto.name}`}
           className="absolute inset-0 z-10 rounded-2xl focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento"
         />

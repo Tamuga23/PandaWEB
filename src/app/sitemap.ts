@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { CATEGORIAS, SITE } from "@/config/site";
 import { contarPorCategoria, getCatalogo } from "@/lib/catalog";
+import { rutaCategoria, rutaProducto } from "@/lib/rutas";
 
 // El sitemap es una ruta estática: sin esto se generaba una sola vez en el
 // build y un producto nuevo del POS no aparecía hasta el próximo deploy. Se
@@ -25,12 +26,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       ...base,
       ...categorias.map((c) => ({
-        url: `${SITE.url}/catalogo?cat=${c.slug}`,
+        url: `${SITE.url}${rutaCategoria(c)}`,
         changeFrequency: "daily" as const,
         priority: 0.7,
       })),
       ...productos.map((p) => ({
-        url: `${SITE.url}/producto/${p.id}`,
+        url: `${SITE.url}${rutaProducto(p)}`,
         lastModified: p.updatedAt ? new Date(p.updatedAt) : undefined,
         changeFrequency: "weekly" as const,
         priority: 0.8,
