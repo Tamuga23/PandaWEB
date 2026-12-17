@@ -13,6 +13,8 @@ export interface Recorte {
   /** Recorte hecho a mano (una foto sin fondo que mandó Carlos) en lugar del
       de la IA. El workflow nunca lo reemplaza. */
   manual?: boolean;
+  /** Versión del armado (sombra, aire) con que se hizo; ver recortar.py. */
+  v?: number;
 }
 
 const MAPA = recortes as Record<string, Recorte>;

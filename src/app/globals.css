@@ -180,11 +180,11 @@
      tarjeta blanca (≈ #f6f6f7), teñido con slate-900 como las sombras. */
   --velo-foto: rgb(15 23 42 / 0.04);
 
-  /* En claro, un gris pizarra suave: el blanco de los productos claros
-     necesita un fondo un poco más oscuro que la tarjeta para recortarse. */
-  --sin-fondo-arriba: #eef2f6;
-  --sin-fondo-abajo: #dfe6ee;
-  --sin-fondo-luz: rgb(255 255 255 / 0.7);
+  /* En claro, sin cuadro (elección de Carlos, dic-2026): el producto va
+     directo sobre la tarjeta blanca y lo asienta su sombra de piso. */
+  --sin-fondo-arriba: var(--superficie);
+  --sin-fondo-abajo: var(--superficie);
+  --sin-fondo-luz: transparent;
 }
 
 /* ---------------------------------------------------------------------------
