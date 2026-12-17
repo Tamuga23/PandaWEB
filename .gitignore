@@ -27,3 +27,6 @@ yarn-error.log*
 
 # capturas de la UI (scripts/capturar.mjs)
 /.capturas/
+
+# Python
+__pycache__/

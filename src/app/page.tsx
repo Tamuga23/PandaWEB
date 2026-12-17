@@ -550,7 +550,7 @@ function Ubicacion() {
             src={CONTACTO.mapaEmbedUrl}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
-            className="h-full min-h-[320px] w-full"
+            className="mapa-tema h-full min-h-[320px] w-full"
           />
         </div>
       </div>

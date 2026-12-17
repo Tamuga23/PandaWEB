@@ -1,0 +1,2 @@
+rembg[cpu]==2.0.93
+pillow>=10
