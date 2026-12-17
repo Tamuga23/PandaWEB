@@ -18,6 +18,11 @@ Uso (lo corre el workflow .github/workflows/recortes.yml):
 - scripts/recortes/excluir.json: URLs que no se recortan (un recorte que salió
   mal). Se borra su recorte y la web vuelve a la bandeja.
 - Borra los recortes de fotos que ya no están en el catálogo.
+- Si la foto del POS ya viene sin fondo (PNG con transparencia), se usa tal
+  cual, sin IA: es la forma de arreglar un recorte que salió mal.
+- Una entrada del manifiesto con "manual": true es un recorte hecho a mano
+  (p. ej. HY350 MAX, dic-2026): como su URL ya está en el manifiesto, nunca
+  se vuelve a procesar.
 """
 
 from __future__ import annotations

@@ -10,6 +10,9 @@ export interface Recorte {
   archivo: string;
   ancho: number;
   alto: number;
+  /** Recorte hecho a mano (una foto sin fondo que mandó Carlos) en lugar del
+      de la IA. El workflow nunca lo reemplaza. */
+  manual?: boolean;
 }
 
 const MAPA = recortes as Record<string, Recorte>;

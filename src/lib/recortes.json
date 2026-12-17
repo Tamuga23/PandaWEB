@@ -56,8 +56,9 @@
   },
   "https://i.imgur.com/HK3ePgL.png": {
     "archivo": "/recortes/0760892e64af7982.webp",
-    "ancho": 682,
-    "alto": 580
+    "ancho": 784,
+    "alto": 667,
+    "manual": true
   },
   "https://i.imgur.com/I2I42dt.png": {
     "archivo": "/recortes/3c1f25e6d22d4ae2.webp",
