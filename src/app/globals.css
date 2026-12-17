@@ -94,6 +94,13 @@
      y le ganaba al precio. Teñido con --fondo, no negro puro. */
   --velo-foto: rgb(9 12 17 / 0.14);
 
+  /* Foto sin fondo (ver @utility foto-sin-fondo): el escenario de los afiches
+     en chico. Un paso arriba de --superficie en el centro, con una luz cian
+     tenue, y se hunde hacia abajo para que la sombra del recorte asiente. */
+  --sin-fondo-arriba: #16202d;
+  --sin-fondo-abajo: #0d131c;
+  --sin-fondo-luz: rgb(6 182 212 / 0.13);
+
   /* Degradado para TEXTO (remate de titulares, "store"): las paradas 400 del
      mismo verde→cian→azul. El #0284c7 de relleno daba 4.4:1 como texto sobre
      superficie; #38bdf8 da más de 8:1. */
@@ -172,6 +179,12 @@
   /* En claro el blanco no encandila: el velo apenas separa la bandeja de la
      tarjeta blanca (≈ #f6f6f7), teñido con slate-900 como las sombras. */
   --velo-foto: rgb(15 23 42 / 0.04);
+
+  /* En claro, un gris pizarra suave: el blanco de los productos claros
+     necesita un fondo un poco más oscuro que la tarjeta para recortarse. */
+  --sin-fondo-arriba: #eef2f6;
+  --sin-fondo-abajo: #dfe6ee;
+  --sin-fondo-luz: rgb(255 255 255 / 0.7);
 }
 
 /* ---------------------------------------------------------------------------
@@ -278,6 +291,24 @@
     background-color: var(--velo-foto);
     pointer-events: none;
   }
+}
+
+/* Foto sin fondo: el fondo de los recortes (scripts/recortes/), en lugar de
+   la bandeja blanca. Una luz radial arriba al centro sobre un degradado
+   vertical, como el escenario de los afiches, pero sin dial ni trama: va en
+   cada tarjeta y tiene que quedarse callado. Dos gradientes que se pintan una
+   vez; nada de filter ni blend. */
+@utility foto-sin-fondo {
+  background:
+    radial-gradient(ellipse 75% 60% at 50% 38%, var(--sin-fondo-luz), transparent 72%),
+    linear-gradient(180deg, var(--sin-fondo-arriba), var(--sin-fondo-abajo));
+}
+
+/* El mapa de Google en el tema oscuro: invertido y devuelto a su tono, para
+   que no sea un bloque blanco al lado del texto. Es un iframe de otro sitio:
+   el filtro es la única forma de cambiarle el color sin clave de API. */
+:root:not(.light) .mapa-tema {
+  filter: invert(0.9) hue-rotate(180deg) saturate(0.7) brightness(0.95);
 }
 
 /* ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { IconoCategoria } from "./IconoCategoria";
+import { recorteDe } from "@/lib/recortes";
 
 interface Props {
   src?: string;
@@ -73,8 +74,13 @@ export function ProductImage({
   leyenda = false,
 }: Props) {
   const [fallo, setFallo] = useState(false);
+  const [falloRecorte, setFalloRecorte] = useState(false);
   const tieneSrc = src != null && src !== "";
   const conFoto = tieneSrc && !fallo;
+  // Foto de estudio con recorte sin fondo (scripts/recortes/): el producto va
+  // sobre el escenario oscuro, como en los afiches, en vez de la bandeja
+  // blanca. Si el recorte no carga, vuelve la foto original con su bandeja.
+  const recorte = conFoto && !escena && !falloRecorte ? recorteDe(src) : undefined;
 
   // El fondo, en orden:
   // - escena: la superficie con el velo, aunque falle (una miniatura de
@@ -88,6 +94,8 @@ export function ProductImage({
   //   bandeja, para no abrir un hueco oscuro entre sus vecinos.
   const fondo = escena
     ? "bg-superficie velo-foto"
+    : recorte
+      ? "foto-sin-fondo"
     : conFoto
       ? "bandeja-foto velo-foto"
       : !tieneSrc || apagada || leyenda
@@ -97,7 +105,23 @@ export function ProductImage({
   return (
     // span y no div: en las miniaturas de la galería vive dentro de un <button>.
     <span className={`relative block h-full w-full overflow-hidden ${fondo} ${bandeja}`}>
-      {conFoto ? (
+      {recorte ? (
+        // Más aire que en la bandeja: sin el recuadro blanco, el producto
+        // pegado al borde se veía apretado. El recorte ya trae su sombra.
+        <span className="absolute inset-[8%]">
+          <Image
+            src={recorte.archivo}
+            alt={alt}
+            fill
+            sizes={sizes}
+            preload={carga === "lcp"}
+            loading={carga === "inmediata" ? "eager" : undefined}
+            fetchPriority={carga === "inmediata" ? "low" : undefined}
+            onError={() => setFalloRecorte(true)}
+            className={`object-contain ${className}`}
+          />
+        </span>
+      ) : conFoto ? (
         // El aire: next/image con `fill` es absolute inset-0 y no ve el
         // padding del padre (por eso el producto tocaba los bordes). El 5% se
         // mide contra la bandeja y alcanza para que la esquina redondeada
