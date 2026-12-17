@@ -7,6 +7,9 @@
 // ---------------------------------------------------------------------------
 
 import type { Metadata } from "next";
+import { marcaDe } from "./marcas";
+
+export { marcaDe };
 import {
   CATEGORIAS,
   CONTACTO,
@@ -56,33 +59,15 @@ export const OPEN_GRAPH_BASE = {
   siteName: SITE.nombre,
 } as const satisfies Metadata["openGraph"];
 
-/**
- * Marcas del catálogo, reconocidas por el nombre del producto: el POS no
- * guarda la marca aparte. Si no aparece ninguna, el JSON-LD omite `brand` en
- * vez de inventarla (antes decía "Panda Store", que es la tienda, no el
- * fabricante).
- */
-const MARCAS: { marca: string; patron: RegExp }[] = [
-  { marca: "Magcubic", patron: /\bmag ?cubic\b/i },
-  { marca: "70mai", patron: /\b70 ?mai\b/i },
-  { marca: "Amazfit", patron: /\bamazfit\b/i },
-  // Redmi es una línea de Xiaomi.
-  { marca: "Xiaomi", patron: /\b(xiaomi|redmi)\b/i },
-  // Sin "Alexa": "compatible con Alexa" aparece en productos de otras marcas.
-  { marca: "Amazon", patron: /\b(amazon|fire tv|echo (dot|show|pop|spot))\b/i },
-  { marca: "Anker", patron: /\b(anker|soundcore)\b/i },
-  { marca: "TP-Link", patron: /\btp-?link\b/i },
-];
-
-export function marcaDe(nombre: string): string | undefined {
-  return MARCAS.find(({ patron }) => patron.test(nombre))?.marca;
-}
+// Las marcas del catálogo viven en lib/marcas.ts (las usan también las
+// tarjetas). Si no aparece ninguna, el JSON-LD omite `brand` en vez de
+// inventarla (antes decía "Panda Store", que es la tienda, no el fabricante).
 
 // Las marcas (y submarcas, como Redmi o Soundcore) que pueden encabezar el
 // nombre. A diferencia de MARCAS, sin líneas de producto ("Echo Dot", "Fire
 // TV"): esas son parte del modelo, no la marca. Si se suma una marca a
-// MARCAS, va también acá.
-const PREFIJO_MARCA = /^(mag ?cubic|70 ?mai|amazfit|xiaomi|redmi|amazon|anker|soundcore|tp-?link)\b[\s\-–—·:]*/i;
+// MARCAS (lib/marcas.ts), va también acá.
+const PREFIJO_MARCA = /^(mag ?cubic|everycom|x-?gody|70 ?mai|amazfit|xiaomi|redmi|amazon|anker|soundcore|tp-?link)\b[\s\-–—·:]*/i;
 
 /**
  * Si el nombre arranca con la marca ("Amazfit Active Max"), la separa del

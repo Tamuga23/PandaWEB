@@ -35,7 +35,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 RAIZ = Path(__file__).resolve().parents[2]
 CARPETA = RAIZ / "public" / "recortes"
@@ -43,6 +43,10 @@ MANIFIESTO = RAIZ / "src" / "lib" / "recortes.json"
 EXCLUIR = Path(__file__).resolve().parent / "excluir.json"
 
 LADO_MAX = 1000  # px del lado más largo del recorte final
+# Sube cuando cambia cómo se arma el recorte (la sombra, el aire): las
+# entradas del manifiesto con una versión menor se rehacen en la próxima
+# corrida. Las manuales no se rehacen solas (no hay de dónde).
+VERSION = 2
 MODELO = "birefnet-general"
 
 
@@ -71,30 +75,66 @@ def ya_tiene_transparencia(im: Image.Image) -> bool:
     return transparentes > 0.05 * im.width * im.height
 
 
+def _elipse(tam: tuple[int, int], caja: tuple[float, float, float, float], opacidad: int, desenfoque: float) -> Image.Image:
+    capa = Image.new("L", tam, 0)
+    ImageDraw.Draw(capa).ellipse(caja, fill=opacidad)
+    return capa.filter(ImageFilter.GaussianBlur(desenfoque))
+
+
 def con_sombra(producto: Image.Image) -> Image.Image:
-    """Recorta al contorno y suma una sombra de piso suave debajo.
+    """Recorta al contorno y lo apoya sobre una sombra de piso.
 
     La sombra va dentro del archivo (y no en CSS) porque solo acá se sabe dónde
-    termina el producto: un reloj alto y un proyector ancho la necesitan en
-    alturas distintas.
+    toca el piso el producto. Son dos capas:
+    - de contacto: angosta y oscura, del ancho de la base real (las columnas
+      que el producto ocupa en su franja de más abajo), pegada al borde
+      inferior: es la que hace que el producto se pose y no flote;
+    - ambiente: más ancha, clara y difusa, centrada en la base.
+    El lienzo deja aire de sobra abajo y a los lados para que el desenfoque
+    nunca quede cortado en el borde del archivo.
     """
-    caja = producto.getchannel("A").point(lambda a: 255 if a > 10 else 0).getbbox()
+    alfa = producto.getchannel("A")
+    caja = alfa.point(lambda a: 255 if a > 10 else 0).getbbox()
     producto = producto.crop(caja)
+    alfa = producto.getchannel("A")
     w, h = producto.size
-    alto_sombra = max(8, int(w * 0.09))
-    margen = int(w * 0.06)
-    lienzo = Image.new("RGBA", (w + 2 * margen, h + alto_sombra + margen), (0, 0, 0, 0))
+    escala = max(w, h)
 
-    sombra = Image.new("L", lienzo.size, 0)
-    piso = margen + h - int(alto_sombra * 0.35)
-    ImageDraw.Draw(sombra).ellipse(
-        (margen + w * 0.12, piso, margen + w * 0.88, piso + alto_sombra * 0.7), fill=150
+    # Huella: columnas con producto en la franja inferior (12% de la altura).
+    franja = alfa.crop((0, int(h * 0.88), w, h)).point(lambda a: 255 if a > 128 else 0)
+    huella = franja.getbbox()
+    x0, x1 = (huella[0], huella[2]) if huella else (int(w * 0.15), int(w * 0.85))
+    ancho = max(x1 - x0, int(w * 0.3))
+    centro = (x0 + x1) / 2
+
+    lado = int(escala * 0.14)
+    abajo = int(escala * 0.16)
+    arriba = int(escala * 0.02)
+    tam = (w + 2 * lado, h + arriba + abajo)
+    piso = arriba + h  # borde inferior del producto en el lienzo
+    cx = lado + centro
+
+    alto_contacto = max(4, escala * 0.03)
+    contacto = _elipse(
+        tam,
+        (cx - ancho * 0.48, piso - alto_contacto * 0.6, cx + ancho * 0.48, piso + alto_contacto * 0.4),
+        190,
+        escala * 0.012,
     )
-    sombra = sombra.filter(ImageFilter.GaussianBlur(alto_sombra * 0.45))
-    negro = Image.new("RGBA", lienzo.size, (0, 0, 0, 255))
+    alto_ambiente = escala * 0.07
+    ambiente = _elipse(
+        tam,
+        (cx - ancho * 0.62, piso - alto_ambiente * 0.45, cx + ancho * 0.62, piso + alto_ambiente * 0.55),
+        85,
+        escala * 0.03,
+    )
+    sombra = ImageChops.lighter(contacto, ambiente)
+
+    lienzo = Image.new("RGBA", tam, (0, 0, 0, 0))
+    negro = Image.new("RGBA", tam, (0, 0, 0, 255))
     negro.putalpha(sombra)
     lienzo.alpha_composite(negro)
-    lienzo.alpha_composite(producto, (margen, margen))
+    lienzo.alpha_composite(producto, (lado, arriba))
     return lienzo
 
 
@@ -129,7 +169,11 @@ def main() -> int:
     CARPETA.mkdir(parents=True, exist_ok=True)
 
     vigentes = {f["url"] for f in fotos} - excluidas
-    pendientes = [f for f in fotos if f["url"] in vigentes and f["url"] not in manifiesto]
+    def al_dia(url: str) -> bool:
+        e = manifiesto.get(url)
+        return e is not None and (e.get("manual") or e.get("v", 1) >= VERSION)
+
+    pendientes = [f for f in fotos if f["url"] in vigentes and not al_dia(f["url"])]
     # Sin duplicados: dos productos pueden compartir foto.
     vistos: set[str] = set()
     pendientes = [f for f in pendientes if not (f["url"] in vistos or vistos.add(f["url"]))]
@@ -156,6 +200,7 @@ def main() -> int:
             "archivo": f"/recortes/{archivo}",
             "ancho": recorte.width,
             "alto": recorte.height,
+            "v": VERSION,
         }
         print(f"✓ {f['sku']} {f['nombre']}")
 
