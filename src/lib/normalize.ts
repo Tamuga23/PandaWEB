@@ -100,6 +100,21 @@ function normalizarMedia(raw: unknown, root: Record<string, unknown>): Media {
   };
 }
 
+/**
+ * Regla de marca (Carlos, dic-2026): ningún modelo se anuncia como "el más
+ * vendido", porque le quita ventas a los demás. Se dice "el favorito de
+ * muchos". Los textos vienen del POS tal como se cargaron, así que la web los
+ * corrige al leerlos, respetando la mayúscula inicial.
+ */
+export function suavizarFrases(texto: string): string;
+export function suavizarFrases(texto: string | undefined): string | undefined;
+export function suavizarFrases(texto: string | undefined): string | undefined {
+  if (texto === undefined) return undefined;
+  return texto.replace(/\b([Ee])l\s+m[aá]s\s+vendid[oa]\b/g, (_, e: string) =>
+    `${e}l favorito de muchos`,
+  );
+}
+
 function normalizarBullets(raw: unknown): Bullet[] {
   if (!Array.isArray(raw)) return [];
   return (raw as unknown[])
@@ -108,7 +123,7 @@ function normalizarBullets(raw: unknown): Bullet[] {
     .slice()
     .sort((a, b) => (num(a.order) ?? 99) - (num(b.order) ?? 99))
     .map((b) => ({
-      texto: str(b.texto) ?? str(b.text) ?? "",
+      texto: suavizarFrases(str(b.texto) ?? str(b.text) ?? ""),
       etiqueta: str(b.etiqueta),
       icon: str(b.icon),
     }))
@@ -200,11 +215,11 @@ export function normalizarProducto(raw: Record<string, unknown>): Producto | nul
     id,
     sku: str(raw.sku),
     name,
-    description: str(raw.description) !== name ? str(raw.description) : undefined,
+    description: str(raw.description) !== name ? suavizarFrases(str(raw.description)) : undefined,
     categorySlug: canonizarSlug(raw.categorySlug) ?? canonizarSlug(raw.category),
     disponible,
     precio: { lista, actual },
-    beneficio: str(raw.beneficio),
+    beneficio: suavizarFrases(str(raw.beneficio)),
     campania: str(raw.campania),
     bullets: normalizarBullets(raw.bullets),
     specs: normalizarSpecs(raw),

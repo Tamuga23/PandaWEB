@@ -723,3 +723,16 @@ describe("pantalla de error (error.tsx)", () => {
     assert.doesNotMatch(h, /Código del error/);
   });
 });
+
+describe("suavizarFrases", () => {
+  it("cambia 'el más vendido' por 'el favorito de muchos', con su mayúscula", async () => {
+    const { suavizarFrases } = await import("../src/lib/normalize");
+    assert.equal(
+      suavizarFrases("El más vendido: mucho brillo, sonido potente y precio equilibrado."),
+      "El favorito de muchos: mucho brillo, sonido potente y precio equilibrado.",
+    );
+    assert.equal(suavizarFrases("Es el mas vendido de la línea"), "Es el favorito de muchos de la línea");
+    assert.equal(suavizarFrases("Sin cambios"), "Sin cambios");
+    assert.equal(suavizarFrases(undefined), undefined);
+  });
+});
