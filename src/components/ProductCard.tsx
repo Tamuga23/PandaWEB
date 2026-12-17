@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { CATEGORIAS } from "@/config/site";
 import { porcentajeDescuento } from "@/lib/format";
+import { marcaDe } from "@/lib/marcas";
 import { nombreFoto } from "@/lib/transiciones";
 import type { Producto } from "@/lib/types";
 import { PrecioTarjeta } from "./Precio";
@@ -11,6 +12,26 @@ import { BotonComparar } from "./comparar/BotonComparar";
 const NOMBRE_CATEGORIA = Object.fromEntries(
   CATEGORIAS.map((c) => [c.slug, c.nombre]),
 );
+
+// Con marca, la línea de arriba del nombre va como en los afiches: marca ·
+// categoría en singular ("MAGCUBIC · PROYECTOR").
+const CATEGORIA_SINGULAR: Record<string, string> = {
+  proyector: "Proyector",
+  camara: "Cámara",
+  dashcam: "Dashcam",
+  smartwatch: "Smartwatch",
+  parlante: "Parlante",
+  smarthome: "Smart home",
+  smarttv: "Smart TV",
+};
+
+function lineaMarca(producto: Producto): string | undefined {
+  const slug = producto.categorySlug;
+  const marca = marcaDe(producto.name);
+  if (marca && slug) return `${marca} · ${CATEGORIA_SINGULAR[slug] ?? NOMBRE_CATEGORIA[slug] ?? slug}`;
+  if (marca) return marca;
+  return slug ? (NOMBRE_CATEGORIA[slug] ?? slug) : undefined;
+}
 
 export function ProductCard({
   producto,
@@ -97,11 +118,11 @@ export function ProductCard({
         </div>
 
         <div className="flex flex-1 flex-col p-4">
-          {producto.categorySlug && (
-            // Una sola línea: a 390, "Cámaras de seguridad" en dos dejaba
-            // los nombres de una misma fila a distinta altura.
+          {lineaMarca(producto) && (
+            // Una sola línea: a 390, una línea en dos dejaba los nombres de
+            // una misma fila a distinta altura.
             <p className="truncate text-label font-semibold uppercase tracking-[0.18em] text-tenue max-sm:tracking-[0.12em]">
-              {NOMBRE_CATEGORIA[producto.categorySlug] ?? producto.categorySlug}
+              {lineaMarca(producto)}
             </p>
           )}
           <h3 className="mt-1 line-clamp-2 text-sm font-bold leading-snug tracking-tight text-texto transition group-hover:text-acento">
