@@ -10,17 +10,24 @@ import {
   calcularPlanes,
 } from "../src/lib/financiamiento";
 import { cordobasNumero, horaLegible, lineaHorario, mesesDeGarantia } from "../src/lib/format";
+import { CATEGORIAS } from "../src/config/site";
+import { preguntasFrecuentes } from "../src/lib/preguntas";
 import {
   descripcionCategoria,
   descripcionPortada,
   descripcionProducto,
+  encabezadosCatalogo,
   imagenesPublicas,
+  introCategoria,
   marcaDe,
+  migasCategoriaJsonLd,
   migasJsonLd,
   prefijoMarca,
+  preguntasJsonLd,
   productoJsonLd,
   serializarJsonLd,
   tiendaJsonLd,
+  tituloCategoria,
   tituloProducto,
 } from "../src/lib/seo";
 import type { Producto } from "../src/lib/types";
@@ -234,6 +241,138 @@ describe("descripción de una categoría", () => {
 });
 
 // ---------------------------------------------------------------------------
+describe("página de una categoría", () => {
+  const proyectores = { slug: "proyector", descripcion: "Convertí cualquier pared en una pantalla grande" };
+  const smartwatches = { slug: "smartwatch", descripcion: "Salud, notificaciones y deporte en la muñeca" };
+  const proyector = (name: string, usd: number, extra: Partial<Producto> = {}) =>
+    producto({ name, categorySlug: "proyector", precio: { actual: usd }, ...extra });
+
+  it("título con el lugar", () => {
+    assert.equal(tituloCategoria({ nombre: "Proyectores" }), "Proyectores en Managua");
+  });
+
+  it("presentación: cuántos hay, de qué marca y desde cuánto, solo con lo disponible", () => {
+    const intro = introCategoria(
+      proyectores,
+      [
+        proyector("MagCubic HY450MAX", 300),
+        proyector("MagCubic HY300 Pro", 150),
+        // Un agotado no cuenta, aunque sea el más barato.
+        proyector("MagCubic L018", 120, { disponible: false }),
+        producto({ name: "Amazfit Active Max", categorySlug: "smartwatch" }),
+      ],
+      TASA,
+    );
+    assert.match(intro, /^Convertí cualquier pared en una pantalla grande\. /);
+    assert.match(intro, /Tenemos 2 modelos disponibles de Magcubic, desde C\$5,490\./);
+    assert.match(intro, /Pagalos en hasta 6 cuotas al 0% de interés con Banpro\.$/);
+  });
+
+  it("si alguno no va al 0% (por debajo del mínimo), el 0% queda para los del sello", () => {
+    const intro = introCategoria(
+      proyectores,
+      [proyector("MagCubic HY450MAX", 300), proyector("Manta Reflectiva 100 pulgadas", 30)],
+      TASA,
+    );
+    assert.match(intro, /Hasta 6 cuotas al 0% de interés con Banpro en los que llevan el sello\./);
+    assert.doesNotMatch(intro, /Pagalos en hasta/);
+  });
+
+  it("una categoría con recargo no promete 0%", () => {
+    const intro = introCategoria(
+      smartwatches,
+      [producto({ name: "Amazfit Active Max", categorySlug: "smartwatch", precio: { actual: 200 } })],
+      TASA,
+    );
+    assert.match(intro, /Tenemos 1 modelo disponible de Amazfit/);
+    assert.match(intro, /Pagalos en cuotas con Banpro\./);
+    assert.doesNotMatch(intro, /0%|sin inter/i);
+  });
+
+  it("un precio de oferta se aclara como de contado (las cuotas van sobre el regular)", () => {
+    const intro = introCategoria(
+      smartwatches,
+      [producto({ name: "Amazfit Active 2", categorySlug: "smartwatch", precio: { actual: 150, lista: 180 } })],
+      TASA,
+    );
+    assert.match(intro, /desde C\$5,490 de contado\./);
+  });
+
+  it("todo agotado: no inventa modelos ni precios", () => {
+    const intro = introCategoria(proyectores, [proyector("MagCubic X7", 400, { disponible: false })], TASA);
+    assert.match(intro, /no hay unidades disponibles/);
+    assert.doesNotMatch(intro, /Tenemos|C\$|cuotas/);
+  });
+
+  it("encabezados: uno por categoría, con el mismo título que la página", async () => {
+    const { productos, tasa } = await leerFixture();
+    const encabezados = encabezadosCatalogo(productos, tasa);
+    assert.equal(encabezados.todo.titulo, "Catálogo de tecnología en Managua | Panda Store");
+    assert.equal(encabezados.todo.titular, "Catálogo");
+    assert.deepEqual(Object.keys(encabezados.categorias), CATEGORIAS.map((c) => c.slug));
+    assert.equal(encabezados.categorias.proyector.titulo, "Proyectores en Managua | Panda Store");
+    assert.equal(encabezados.categorias.proyector.titular, "Proyectores");
+  });
+
+  it("migas de la categoría: catálogo y categoría, con sus direcciones", () => {
+    const migas = migasCategoriaJsonLd({ nombre: "Proyectores", ruta: "proyectores" });
+    assert.deepEqual(
+      migas.itemListElement.map((m) => [m.position, m.name, new URL(m.item).pathname]),
+      [
+        [1, "Catálogo", "/catalogo"],
+        [2, "Proyectores", "/catalogo/proyectores"],
+      ],
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("preguntas frecuentes", () => {
+  const preguntas = preguntasFrecuentes(CONFIG_FINANCIAMIENTO_DEFAULT);
+  const respuesta = (inicio: string) =>
+    preguntas.find((p) => p.pregunta.startsWith(inicio))?.respuesta ?? "";
+
+  it("las cuotas, con los plazos y el mínimo vigentes", () => {
+    assert.match(respuesta("¿Cómo funcionan las cuotas"), /Pagás en 3 o 6 cuotas mensuales/);
+    assert.match(respuesta("¿Cómo funcionan las cuotas"), /desde US\$100\./);
+  });
+
+  it("el 0% solo en las categorías que el POS deja sin recargo", () => {
+    assert.match(respuesta("¿Qué productos van"), /^En proyectores las cuotas son al 0% de interés\./);
+    const sinCero = preguntasFrecuentes({ ...CONFIG_FINANCIAMIENTO_DEFAULT, porCategoria: {} });
+    const general = sinCero.find((p) => p.pregunta.startsWith("¿Qué productos van"))?.respuesta ?? "";
+    assert.match(general, /^Depende del producto/);
+    assert.doesNotMatch(general, /proyectores/);
+  });
+
+  it("ninguna respuesta promete 'sin intereses' en general, ni deja signos repetidos", () => {
+    for (const p of preguntas) {
+      assert.doesNotMatch(p.respuesta, /sin inter[eé]s/i, p.pregunta);
+      assert.doesNotMatch(p.respuesta, /\.\.|\s\./, p.pregunta);
+      assert.match(p.respuesta, /\.$/, p.pregunta);
+    }
+  });
+
+  it("envíos, garantía y horario salen de la configuración de la tienda", () => {
+    assert.match(respuesta("¿Hacen envíos"), /Delivery en Managua: pagás al recibir\./);
+    assert.match(respuesta("¿Qué garantía"), /^Garantía de 3 meses contra desperfectos de fábrica/);
+    assert.match(
+      respuesta("¿Cómo compro").replace(/\u00a0/g, " "),
+      /Abrimos lunes a viernes de 9:00 a\.m\. a 6:00 p\.m\. y sábados de 9:00 a\.m\. a 5:00 p\.m\.$/,
+    );
+  });
+
+  it("JSON-LD: las mismas preguntas y respuestas que se ven", () => {
+    const json = preguntasJsonLd(preguntas);
+    assert.equal(json["@type"], "FAQPage");
+    assert.deepEqual(
+      json.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]),
+      preguntas.map((p) => [p.pregunta, p.respuesta]),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
 describe("JSON-LD", () => {
   it("un </script> del POS no puede cerrar la etiqueta", () => {
     const datos = { description: "Oferta </script><script>alert(1)</script>" };
@@ -342,5 +481,16 @@ describe("JSON-LD", () => {
     );
     const sinCategoria = migasJsonLd({ id: "abc", name: "Algo" });
     assert.equal(sinCategoria.itemListElement.length, 2);
+  });
+
+  it("migas y producto apuntan a las direcciones nuevas (con nombre, y la categoría con su página)", () => {
+    const migas = migasJsonLd({ id: "abc", name: "Amazfit Active Max", categorySlug: "smartwatch" });
+    assert.deepEqual(
+      migas.itemListElement.map((m) => new URL(m.item).pathname),
+      ["/catalogo", "/catalogo/smartwatches", "/producto/amazfit-active-max-abc"],
+    );
+    const json = productoJsonLd(producto({ name: "Amazfit Active Max", categorySlug: "smartwatch" }), TASA);
+    assert.equal(new URL(json.url).pathname, "/producto/amazfit-active-max-abc");
+    assert.equal(json["@id"], `${json.url}#producto`);
   });
 });

@@ -11,6 +11,7 @@ import { PrecioFicha } from "@/components/Precio";
 import { ProductCard } from "@/components/ProductCard";
 import { PropuestaValorCompacta } from "@/components/PropuestaValor";
 import { TablaSpecs } from "@/components/Specs";
+import { UrlCanonica } from "@/components/UrlCanonica";
 import { BotonComparar } from "@/components/comparar/BotonComparar";
 import { IconoCheck, IconoWhatsApp } from "@/components/iconos";
 import { JsonLd } from "@/components/JsonLd";
@@ -41,6 +42,7 @@ import {
   productoJsonLd,
   tituloProducto,
 } from "@/lib/seo";
+import { rutaDeCategoria, rutaProducto, slugProducto } from "@/lib/rutas";
 
 // Regenera la página cada 15 minutos con los datos frescos del espejo.
 export const revalidate = 900;
@@ -48,13 +50,16 @@ export const revalidate = 900;
 const NOMBRE_CATEGORIA = Object.fromEntries(CATEGORIAS.map((c) => [c.slug, c.nombre]));
 
 /**
- * Pre-genera las fichas en el build. Si Firestore no responde, devolvemos una
- * lista vacía: las páginas se generarán bajo demanda en vez de tumbar el build.
+ * Pre-genera las fichas en el build, con su dirección actual (nombre + id
+ * corto, ver lib/rutas.ts). El segmento se sigue llamando [id] porque también
+ * recibe el id completo de las direcciones viejas: esas se generan bajo
+ * demanda. Si Firestore no responde, devolvemos una lista vacía: las páginas
+ * se generarán bajo demanda en vez de tumbar el build.
  */
 export async function generateStaticParams() {
   try {
     const { productos } = await getCatalogo();
-    return productos.map((p) => ({ id: p.id }));
+    return productos.map((p) => ({ id: slugProducto(p) }));
   } catch {
     return [];
   }
@@ -75,18 +80,22 @@ export async function generateMetadata({
     const titulo = tituloProducto(producto);
     const descripcion = descripcionProducto(producto, tasa);
     const [foto] = imagenesPublicas(producto.media);
+    // Siempre la dirección actual, aunque se haya entrado por una vieja (el
+    // id completo, o el nombre de antes de un cambio en el POS): Google junta
+    // todas en esta.
+    const ruta = rutaProducto(producto);
 
     return {
       title: titulo,
       description: descripcion,
-      alternates: { canonical: `/producto/${id}` },
+      alternates: { canonical: ruta },
       // Next reemplaza el openGraph del layout entero: por eso la base
       // (sitio, idioma) y, sin foto, la imagen de la tienda van explícitas.
       openGraph: {
         ...OPEN_GRAPH_BASE,
         title: titulo,
         description: descripcion,
-        url: `/producto/${id}`,
+        url: ruta,
         // La vista previa con foto es lo que hace que compartir el enlace por
         // WhatsApp funcione como herramienta de venta. Los data URI heredados
         // del POS no sirven como vista previa.
@@ -161,7 +170,7 @@ export default async function ProductoPage({
           <>
             <span aria-hidden="true">/</span>
             <Link
-              href={`/catalogo?cat=${producto.categorySlug}`}
+              href={rutaDeCategoria(producto.categorySlug)}
               className="transition hover:text-acento"
             >
               {categoria}
@@ -358,6 +367,7 @@ export default async function ProductoPage({
       <JsonLd datos={productoJsonLd(producto, tasa, beneficioMostrado ?? beneficioDesdeSpecs(filasSpecs))} />
       <JsonLd datos={migasJsonLd(producto)} />
       <EventoVerFicha sku={producto.sku} />
+      <UrlCanonica ruta={rutaProducto(producto)} />
     </div>
   );
 }

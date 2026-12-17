@@ -12,6 +12,7 @@ import {
 import { getDocument, listCollection } from "./firestore-rest";
 import { fuenteCatalogo, leerFixture } from "./fixture";
 import { normalizarProducto } from "./normalize";
+import { productoDeRuta } from "./rutas";
 import type { CatalogoData, Producto } from "./types";
 
 // Cada cuánto se vuelve a consultar Firestore (segundos).
@@ -78,9 +79,9 @@ function ordenarPorDefecto(a: Producto, b: Producto): number {
  * visitas y entre despliegues) y revalidada cada REVALIDATE segundos.
  *
  * Por qué hace falta, además del ISR de las páginas:
- *   - /catalogo lee `?cat=`, así que se renderiza en cada visita. Sin esta
- *     caché, cada visita leía la colección entera (~45 lecturas): con el
- *     tráfico de los anuncios, era lo que más cuota gastaba.
+ *   - Una página que se renderiza en cada visita (como era /catalogo cuando
+ *     leía `?cat=`) leía la colección entera (~45 lecturas) en cada una: con
+ *     el tráfico de los anuncios, era lo que más cuota gastaba.
  *   - Si una revalidación falla (Firestore caído, cuota agotada), Next sigue
  *     sirviendo el último catálogo bueno y reintenta en la próxima visita.
  *     Antes las páginas atrapaban el error y mostraban ErrorDatos, y el ISR
@@ -132,8 +133,12 @@ export const getCatalogo = cache(
   (): Promise<CatalogoData> => (FUENTE === "fixture" ? leerFixture() : leerCatalogo()),
 );
 
+/**
+ * La ficha de una dirección: la actual (nombre + id corto), una con el nombre
+ * viejo o el id completo de antes (ver productoDeRuta en lib/rutas.ts).
+ */
 export async function getProducto(
-  id: string,
+  ruta: string,
 ): Promise<{
   producto: Producto;
   tasa: number;
@@ -141,7 +146,7 @@ export async function getProducto(
   relacionados: Producto[];
 } | null> {
   const { productos, tasa, configFinanciamiento } = await getCatalogo();
-  const producto = productos.find((p) => p.id === id);
+  const producto = productoDeRuta(productos, ruta);
   if (!producto) return null;
 
   // Relacionados: misma categoría, disponibles primero, máximo 4.

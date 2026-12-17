@@ -135,6 +135,13 @@ export const ENVIOS = {
 
 export interface CategoriaDef {
   slug: string;
+  /**
+   * Lo que va en la dirección de la página: /catalogo/<ruta>. Va aparte del
+   * slug porque el slug es del POS (en singular) y la dirección se escribe
+   * como se busca ("proyectores", "camaras-de-seguridad"). Cambiarla rompe
+   * los enlaces y los anuncios que ya apuntan a ella.
+   */
+  ruta: string;
   nombre: string;
   alias: string[];
   descripcion: string;
@@ -143,42 +150,49 @@ export interface CategoriaDef {
 export const CATEGORIAS: CategoriaDef[] = [
   {
     slug: "proyector",
+    ruta: "proyectores",
     nombre: "Proyectores",
     alias: ["projector", "proyectores"],
     descripcion: "Convertí cualquier pared en una pantalla grande",
   },
   {
     slug: "camara",
+    ruta: "camaras-de-seguridad",
     nombre: "Cámaras de seguridad",
     alias: ["security-cam", "camaras", "cámara", "seguridad"],
     descripcion: "Vigilá tu casa o negocio desde el teléfono",
   },
   {
     slug: "dashcam",
+    ruta: "dashcams",
     nombre: "Dashcams",
     alias: ["dash-cam", "dashcams"],
     descripcion: "Grabá todo lo que pasa en el camino",
   },
   {
     slug: "smartwatch",
+    ruta: "smartwatches",
     nombre: "Smartwatches",
     alias: ["smart-watch", "reloj", "relojes"],
     descripcion: "Salud, notificaciones y deporte en la muñeca",
   },
   {
     slug: "parlante",
+    ruta: "parlantes",
     nombre: "Parlantes",
     alias: ["speaker", "parlantes", "bocina"],
     descripcion: "Sonido potente para fiesta o para trabajar",
   },
   {
     slug: "smarthome",
+    ruta: "smart-home",
     nombre: "Smart home",
     alias: ["smart-home", "hogar", "domotica", "domótica"],
     descripcion: "Automatizá luces, enchufes y accesos",
   },
   {
     slug: "smarttv",
+    ruta: "smart-tv",
     nombre: "Smart TV y streaming",
     alias: ["smarttv-device", "smart-tv", "tv", "streaming", "tvbox"],
     descripcion: "Convertí tu tele en una smart TV",

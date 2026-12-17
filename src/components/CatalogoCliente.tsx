@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   addTransitionType,
   startTransition,
@@ -11,8 +11,10 @@ import {
   ViewTransition,
 } from "react";
 import { flushSync } from "react-dom";
-import { CATEGORIAS, CONTACTO } from "@/config/site";
+import { CATEGORIAS, CONTACTO, NOTA_PRECIO } from "@/config/site";
 import { linkWhatsApp } from "@/lib/format";
+import { categoriaDeRuta, rutaDeCategoria } from "@/lib/rutas";
+import type { EncabezadosCatalogo } from "@/lib/seo";
 import { SOLO_CATALOGO, TIPO_CATALOGO } from "@/lib/transiciones";
 import type { Producto } from "@/lib/types";
 import { EnlaceWhatsApp } from "./EnlaceWhatsApp";
@@ -25,43 +27,108 @@ const NOMBRE_CATEGORIA: Record<string, string> = Object.fromEntries(
   CATEGORIAS.map((c) => [c.slug, c.nombre]),
 );
 
+/**
+ * La categoría que dice la dirección: `null` en /catalogo, el slug en
+ * /catalogo/<ruta>, `undefined` si la dirección no es del catálogo.
+ */
+function categoriaDeDireccion(pathname: string): string | null | undefined {
+  if (pathname === "/catalogo") return null;
+  return categoriaDeRuta(pathname)?.slug;
+}
+
+/**
+ * Pone en la barra la dirección de una vista del catálogo, sin navegar.
+ * Conserva lo que venga después del "?" (el gclid de un anuncio), menos el
+ * `cat` de las direcciones viejas, que ya redirigen a la ruta nueva.
+ *
+ * replaceState y no el router: el router volvía a pedir la página al
+ * servidor en cada filtro, y con otra ruta la montaba de nuevo (adiós
+ * animación y búsqueda). Next lo integra a su historial igual (usePathname
+ * ve la dirección nueva, y "atrás" vuelve a ella).
+ */
+function reflejarEnDireccion(slug: string | null) {
+  const params = new URLSearchParams(window.location.search);
+  params.delete("cat");
+  const query = params.toString();
+  const destino = `${rutaDeCategoria(slug)}${query ? `?${query}` : ""}${window.location.hash}`;
+  const { pathname, search, hash } = window.location;
+  if (destino !== `${pathname}${search}${hash}`) window.history.replaceState(null, "", destino);
+}
+
 /** Minúsculas y sin tildes: en el celular casi nadie escribe "cámara". */
 function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
 /**
- * Filtros y grid del catálogo.
+ * Encabezado, filtros y grid del catálogo.
  *
  * Los productos llegan ya renderizados desde el servidor; este componente solo
  * filtra en memoria. El catálogo es chico, así que filtrar acá es instantáneo y
  * evita crear índices compuestos en Firestore (firestore.indexes.json está
  * vacío en el POS).
+ *
+ * Lo usan /catalogo y cada /catalogo/<ruta>: cambiar de categoría acá no
+ * navega (la grilla se reacomoda animada y no se pierde lo buscado), pero la
+ * dirección, el título de la pestaña y el encabezado pasan a ser los de la
+ * página de esa categoría.
  */
 export function CatalogoCliente({
   productos,
   tasa,
   categoriaInicial,
+  encabezados,
 }: {
   productos: Producto[];
   tasa: number;
   categoriaInicial?: string;
+  encabezados: EncabezadosCatalogo;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [busqueda, setBusqueda] = useState("");
-  const [categoria, setCategoria] = useState<string | null>(categoriaInicial ?? null);
+  // Manda la dirección. Al volver con "atrás" a una vista que se filtró acá,
+  // Next restaura la página que se cargó (por ejemplo /catalogo) con la
+  // dirección que quedó en la barra (/catalogo/smartwatches): la categoría sale
+  // de esa dirección, no de la página.
+  const [categoria, setCategoria] = useState<string | null>(() => {
+    const desdeDireccion = categoriaDeDireccion(pathname);
+    return desdeDireccion !== undefined ? desdeDireccion : (categoriaInicial ?? null);
+  });
   const [orden, setOrden] = useState<Orden>("relevancia");
   const refBusqueda = useRef<HTMLInputElement>(null);
   const refConteo = useRef<HTMLParagraphElement>(null);
 
-  // El estado sigue siendo la fuente de verdad del render; la URL es un
-  // espejo para que la vista filtrada se pueda compartir, guardar en
-  // favoritos, y para que Google descubra las páginas de categoría.
+  const encabezado = (categoria && encabezados.categorias[categoria]) || encabezados.todo;
+
+  // El estado es la fuente de verdad del render; la dirección es un espejo,
+  // para que la vista filtrada se pueda compartir y guardar en favoritos.
+  // Se escribe en el mismo clic que cambia el estado (elegirCategoria,
+  // verTodo), no en un efecto: así el estado y la dirección cambian juntos,
+  // y dos filtros seguidos no dejan una dirección atrasada que pise al
+  // segundo. Al entrar, solo se limpia el `cat` de una dirección vieja.
   useEffect(() => {
-    const url = categoria ? `${pathname}?cat=${categoria}` : pathname;
-    router.replace(url, { scroll: false });
-  }, [categoria, pathname, router]);
+    if (new URLSearchParams(window.location.search).has("cat")) {
+      reflejarEnDireccion(categoriaDeDireccion(window.location.pathname) ?? null);
+    }
+  }, []);
+
+  // El título de la pestaña, como el de la página de esa categoría.
+  useEffect(() => {
+    document.title = encabezado.titulo;
+  }, [encabezado.titulo]);
+
+  // Y al revés: si la dirección cambia por un enlace sin que la página se
+  // vuelva a montar (el "Catálogo" del menú estando en /catalogo/smartwatches),
+  // la vista la sigue. Se ajusta durante el render y no en un efecto, como
+  // recomienda React para estado que depende de un valor anterior.
+  const [direccionVista, setDireccionVista] = useState(pathname);
+  if (pathname !== direccionVista) {
+    setDireccionVista(pathname);
+    const desdeDireccion = categoriaDeDireccion(pathname);
+    if (desdeDireccion !== undefined && desdeDireccion !== categoria) {
+      setCategoria(desdeDireccion);
+    }
+  }
 
   // Solo se ofrecen las categorías que tienen productos: una pestaña vacía es
   // una promesa incumplida.
@@ -136,7 +203,10 @@ export function CatalogoCliente({
       addTransitionType(TIPO_CATALOGO);
       cambio();
     });
-  const elegirCategoria = (slug: string | null) => animado(() => setCategoria(slug));
+  const elegirCategoria = (slug: string | null) => {
+    animado(() => setCategoria(slug));
+    reflejarEnDireccion(slug);
+  };
   const elegirOrden = (o: Orden) => animado(() => setOrden(o));
 
   // El botón del estado vacío desaparece apenas hay resultados y el foco
@@ -145,6 +215,7 @@ export function CatalogoCliente({
   // lo nuevo y no "Ningún producto coincide" ni la búsqueda vieja.
   const verTodo = () => {
     flushSync(() => setCategoria(null));
+    reflejarEnDireccion(null);
     // Si lo buscado no está en ningún lado, el mismo botón sigue ahí (ahora
     // dice "Borrar búsqueda") con el foco puesto: no hay que moverlo.
     if (document.activeElement === document.body) refConteo.current?.focus();
@@ -157,6 +228,13 @@ export function CatalogoCliente({
 
   return (
     <>
+      <header className="mb-8">
+        <h1 className="text-titular">{encabezado.titular}</h1>
+        <p className="mt-2 max-w-2xl text-suave">
+          {encabezado.intro} {NOTA_PRECIO}
+        </p>
+      </header>
+
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">

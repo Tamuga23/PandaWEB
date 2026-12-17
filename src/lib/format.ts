@@ -11,6 +11,12 @@ export function cordobas(usd: number | undefined, tasa: number): string {
   return "C$" + cordobasNumero(usd, tasa).toLocaleString("es-NI");
 }
 
+/** "Magcubic", "Magcubic y 70mai", "Amazfit, Xiaomi y Amazon" (o con "o"). */
+export function listaLegible(items: readonly string[], conector: "y" | "o" = "y"): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} ${conector} ${items[items.length - 1]}`;
+}
+
 /** Igual que `cordobas` pero sin redondear a la decena (para cuotas). */
 export function cordobasExacto(usd: number | undefined, tasa: number): string {
   if (usd == null) return "Consultar";

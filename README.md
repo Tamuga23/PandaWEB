@@ -141,6 +141,9 @@ src/
     normalize.ts        documento crudo → Producto público
     catalog.ts          lo que consumen las páginas
     format.ts           córdobas, cuotas, enlaces de WhatsApp
+    rutas.ts            direcciones de fichas y categorías (una sola fuente)
+    seo.ts              títulos, descripciones y JSON-LD
+    preguntas.ts        preguntas frecuentes de la portada
     types.ts            tipos públicos (sin cost, sin efectivo)
   components/
     tema/               provider, script anti-parpadeo, botón
@@ -148,9 +151,21 @@ src/
   app/
     page.tsx            portada
     catalogo/           grid con filtros y buscador
-    producto/[id]/      ficha
+    catalogo/[categoria]/  una página por categoría (/catalogo/proyectores)
+    producto/[id]/      ficha (/producto/<nombre>-<id corto>)
 tests/                  pruebas de la lógica de datos
 ```
+
+**Direcciones.** Las arma `src/lib/rutas.ts` y nadie más. La ficha lleva el
+nombre del producto y termina con el principio de su id
+(`/producto/amazfit-active-max-5d05a73d`): si el nombre cambia en el POS, la
+dirección vieja sigue funcionando porque se busca por el id. Las direcciones
+de antes (`/producto/<id completo>`) también abren la ficha, con el canonical
+apuntando a la nueva; no se redirigen desde el servidor para no perder el
+gclid de los anuncios. Las categorías viejas (`/catalogo?cat=proyector`)
+redirigen con un 308 a `/catalogo/proyectores` (`next.config.ts`). La `ruta`
+de cada categoría está en `config/site.ts`: cambiarla rompe los enlaces y los
+anuncios que ya apuntan a ella.
 
 **Todo el texto comercial vive en `src/config/site.ts`.** Número de WhatsApp,
 plazos de financiamiento, dirección, categorías: un solo lugar.

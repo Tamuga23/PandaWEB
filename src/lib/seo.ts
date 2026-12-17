@@ -16,6 +16,7 @@ import {
   HORARIO,
   REDES,
   SITE,
+  type CategoriaDef,
 } from "@/config/site";
 import { filasDeSpecs } from "./categorySpecs";
 import {
@@ -23,7 +24,15 @@ import {
   type ConfigFinanciamiento,
   type PlanCuotas,
 } from "./financiamiento";
-import { beneficioDesdeSpecs, cordobas, cordobasNumero, mesesDeGarantia } from "./format";
+import {
+  beneficioDesdeSpecs,
+  cordobas,
+  cordobasNumero,
+  listaLegible,
+  mesesDeGarantia,
+} from "./format";
+import type { Pregunta } from "./preguntas";
+import { rutaCategoria, rutaDeCategoria, rutaProducto } from "./rutas";
 import type { Media, Producto } from "./types";
 
 /** Lo que Google muestra antes de cortar con "…" (aprox., en escritorio). */
@@ -202,7 +211,7 @@ export function descripcionPortada(config: ConfigFinanciamiento): string {
 }
 
 /**
- * Descripción de una categoría del catálogo (`/catalogo?cat=…`). Sin la
+ * Descripción de una categoría del catálogo (`/catalogo/<ruta>`). Sin la
  * configuración del POS (Firestore caído) no promete 0%: es el lado seguro.
  */
 export function descripcionCategoria(
@@ -214,6 +223,119 @@ export function descripcionCategoria(
       ? `Cuotas al 0% de interés con ${FINANCIAMIENTO.banco}`
       : `Cuotas con ${FINANCIAMIENTO.banco}`;
   return `${categoria.descripcion}. ${cuotas}, delivery en Managua y envíos a todo Nicaragua.`;
+}
+
+/** Título del catálogo completo. La tienda la suma la plantilla del layout. */
+export const TITULO_CATALOGO = "Catálogo de tecnología en Managua";
+
+/** Título de la página de una categoría: lo que se busca y el lugar. */
+export function tituloCategoria(categoria: Pick<CategoriaDef, "nombre">): string {
+  return `${categoria.nombre} en Managua`;
+}
+
+/**
+ * Párrafo de presentación de una categoría, debajo de su título (y antes de
+ * la nota de precio, que la grilla pone para todas las vistas). Es el texto
+ * propio de cada página de categoría: sin él, las siete eran la misma página
+ * con otro filtro. Sale de los datos (cuántos modelos hay, de qué marcas,
+ * desde qué precio, si van al 0%), así nunca promete lo que el catálogo no
+ * tiene. Las mismas reglas que la descripción de la ficha: el 0% sale de los
+ * planes ya calculados, y un precio de oferta se aclara como de contado.
+ */
+export function introCategoria(
+  categoria: Pick<CategoriaDef, "slug" | "descripcion">,
+  productos: Producto[],
+  tasa: number,
+): string {
+  const disponibles = productos.filter(
+    (p) => p.categorySlug === categoria.slug && p.disponible,
+  );
+  const partes = [`${categoria.descripcion}.`];
+
+  if (disponibles.length === 0) {
+    partes.push("Por ahora no hay unidades disponibles: preguntanos por WhatsApp.");
+    return partes.join(" ");
+  }
+
+  const marcas = [
+    ...new Set(disponibles.map((p) => marcaDe(p.name)).filter((m): m is string => !!m)),
+  ];
+  const modelos =
+    disponibles.length === 1 ? "1 modelo disponible" : `${disponibles.length} modelos disponibles`;
+  const deMarcas = marcas.length > 0 ? ` de ${listaLegible(marcas)}` : "";
+  const conPrecio = disponibles.filter((p) => p.precio.actual != null);
+  const masBarato = conPrecio.reduce<Producto | undefined>(
+    (min, p) => (!min || p.precio.actual! < min.precio.actual! ? p : min),
+    undefined,
+  );
+  const desde = masBarato
+    ? `, desde ${cordobas(masBarato.precio.actual, tasa)}${masBarato.precio.lista != null ? " de contado" : ""}`
+    : "";
+  partes.push(`Tenemos ${modelos}${deMarcas}${desde}.`);
+
+  // Un producto sin planes no se financia (por debajo del mínimo, o el POS
+  // se lo sacó): si no todos van al 0%, el 0% se acota a los que llevan el
+  // sello, que es como lo marca cada tarjeta.
+  const banco = FINANCIAMIENTO.banco;
+  const conCero = disponibles.filter((p) => p.planes.some((plan) => plan.sinInteres));
+  if (conCero.length > 0) {
+    const meses = Math.max(
+      ...conCero.flatMap((p) => p.planes.filter((plan) => plan.sinInteres).map((plan) => plan.meses)),
+    );
+    partes.push(
+      conCero.length === disponibles.length
+        ? `Pagalos en hasta ${meses} cuotas al 0% de interés con ${banco}.`
+        : `Hasta ${meses} cuotas al 0% de interés con ${banco} en los que llevan el sello.`,
+    );
+  } else if (disponibles.some((p) => p.planes.length > 0)) {
+    partes.push(`Pagalos en cuotas con ${banco}.`);
+  }
+
+  // Sin garantía ni envíos: valen para toda la tienda y ya están en la
+  // portada, en las preguntas frecuentes y en la descripción de la página.
+  // En el celular, cada línea de más baja los productos de la primera
+  // pantalla.
+  return partes.join(" ");
+}
+
+/** Lo que cambia arriba de la grilla del catálogo según la categoría elegida. */
+export interface EncabezadoCatalogo {
+  /** Título de la pestaña, completo (con la tienda). */
+  titulo: string;
+  /** El h1. */
+  titular: string;
+  intro: string;
+}
+
+export interface EncabezadosCatalogo {
+  todo: EncabezadoCatalogo;
+  /** Por slug de categoría. */
+  categorias: Record<string, EncabezadoCatalogo>;
+}
+
+/**
+ * Los encabezados de todas las vistas del catálogo. Viajan juntos al
+ * navegador porque cambiar de categoría ahí no navega: el encabezado tiene
+ * que pasar a ser el de la página de esa categoría sin pedirla al servidor.
+ */
+export function encabezadosCatalogo(productos: Producto[], tasa: number): EncabezadosCatalogo {
+  return {
+    todo: {
+      titulo: `${TITULO_CATALOGO}${SUFIJO_TITULO}`,
+      titular: "Catálogo",
+      intro: "Todo lo que tenemos, con precio en córdobas y la cuota mensual de cada producto.",
+    },
+    categorias: Object.fromEntries(
+      CATEGORIAS.map((c) => [
+        c.slug,
+        {
+          titulo: `${tituloCategoria(c)}${SUFIJO_TITULO}`,
+          titular: c.nombre,
+          intro: introCategoria(c, productos, tasa),
+        },
+      ]),
+    ),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -310,7 +432,7 @@ const NOMBRE_CATEGORIA = Object.fromEntries(CATEGORIAS.map((c) => [c.slug, c.nom
  * @param resumen texto de respaldo si el POS no cargó descripción ni beneficio
  */
 export function productoJsonLd(producto: Producto, tasa: number, resumen?: string) {
-  const url = `${SITE.url}/producto/${producto.id}`;
+  const url = `${SITE.url}${rutaProducto(producto)}`;
   const imagenes = imagenesPublicas(producto.media);
   const marca = marcaDe(producto.name);
   const descripcion = producto.description ?? producto.beneficio ?? resumen;
@@ -359,17 +481,46 @@ export function productoJsonLd(producto: Producto, tasa: number, resumen?: strin
 /** Migas de la ficha, las mismas que muestra la página arriba del producto. */
 export function migasJsonLd(producto: Pick<Producto, "id" | "name" | "categorySlug">) {
   const categoria = producto.categorySlug ? NOMBRE_CATEGORIA[producto.categorySlug] : undefined;
-  const migas = [
+  return listaDeMigas([
     { name: "Catálogo", item: `${SITE.url}/catalogo` },
     ...(categoria
-      ? [{ name: categoria, item: `${SITE.url}/catalogo?cat=${producto.categorySlug}` }]
+      ? [{ name: categoria, item: `${SITE.url}${rutaDeCategoria(producto.categorySlug)}` }]
       : []),
-    { name: limpiar(producto.name), item: `${SITE.url}/producto/${producto.id}` },
-  ];
+    { name: limpiar(producto.name), item: `${SITE.url}${rutaProducto(producto)}` },
+  ]);
+}
 
+/** Migas de la página de una categoría: Catálogo › Proyectores. */
+export function migasCategoriaJsonLd(categoria: Pick<CategoriaDef, "nombre" | "ruta">) {
+  return listaDeMigas([
+    { name: "Catálogo", item: `${SITE.url}/catalogo` },
+    { name: categoria.nombre, item: `${SITE.url}${rutaCategoria(categoria)}` },
+  ]);
+}
+
+function listaDeMigas(migas: { name: string; item: string }[]) {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: migas.map((m, i) => ({ "@type": "ListItem", position: i + 1, ...m })),
+  };
+}
+
+/**
+ * Las preguntas frecuentes de la portada, para Google y los asistentes de
+ * IA. Son las mismas que se ven en la página (FAQPage exige que estén a la
+ * vista). Google ya no muestra este resultado enriquecido salvo en sitios de
+ * gobierno y salud, pero el marcado sigue siendo la forma explícita de decir
+ * "esta es la pregunta y esta la respuesta" a quien lee la página.
+ */
+export function preguntasJsonLd(preguntas: Pregunta[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: preguntas.map((p) => ({
+      "@type": "Question",
+      name: p.pregunta,
+      acceptedAnswer: { "@type": "Answer", text: p.respuesta },
+    })),
   };
 }

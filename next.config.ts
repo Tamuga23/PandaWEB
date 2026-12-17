@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+// Ruta relativa y no "@/config/site": el alias de tsconfig no corre acá.
+import { CATEGORIAS } from "./src/config/site";
 
 const nextConfig: NextConfig = {
   // <ViewTransition> de React: la foto de la tarjeta vuela a la ficha y las
@@ -21,6 +23,20 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "i.ytimg.com" },
     ],
     formats: ["image/webp"],
+  },
+
+  // Las categorías eran /catalogo?cat=<slug>; ahora cada una tiene su página
+  // en /catalogo/<ruta> (lib/rutas.ts). Las direcciones viejas siguen en
+  // Google, en chats y en los anuncios, así que redirigen para siempre (308).
+  // Next pasa el resto de la consulta a la dirección nueva: el gclid de un
+  // anuncio llega a la página y la atribución no se pierde.
+  async redirects() {
+    return CATEGORIAS.map((c) => ({
+      source: "/catalogo",
+      has: [{ type: "query" as const, key: "cat", value: c.slug }],
+      destination: `/catalogo/${c.ruta}`,
+      permanent: true,
+    }));
   },
 
   // Headers de seguridad en todas las respuestas. Vercel ya pone HSTS; estos
